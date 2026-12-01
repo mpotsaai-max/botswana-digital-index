@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Home from './pages/Home'
+import Industries from './pages/Industries'
 import Placeholder from './pages/Placeholder'
 
 export default function App() {
@@ -26,15 +27,7 @@ export default function App() {
             />
           }
         />
-        <Route
-          path="industries"
-          element={
-            <Placeholder
-              title="Industries"
-              description="Browse businesses by sector, such as banking, telecommunications, fuel retail and supermarkets."
-            />
-          }
-        />
+        <Route path="industries" element={<Industries />} />
         <Route
           path="compare"
           element={
