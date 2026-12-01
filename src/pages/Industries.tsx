@@ -1,82 +1,51 @@
-import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
-
-type Industry = {
-  id: string
-  name: string
-  slug: string
-  description: string | null
-}
-
-type Status = 'loading' | 'ready' | 'error' | 'unconfigured'
+import { Link } from 'react-router-dom'
+import { ErrorBox, Loading } from '../components/Feedback'
+import { fetchBusinesses, fetchIndustries, useLoad } from '../lib/data'
 
 export default function Industries() {
-  const [industries, setIndustries] = useState<Industry[]>([])
-  const [status, setStatus] = useState<Status>(
-    supabase ? 'loading' : 'unconfigured',
-  )
-
-  useEffect(() => {
-    if (!supabase) return
-    let cancelled = false
-
-    supabase
-      .from('industries')
-      .select('id, name, slug, description')
-      .order('name')
-      .then(({ data, error }) => {
-        if (cancelled) return
-        if (error) {
-          setStatus('error')
-          return
-        }
-        setIndustries(data ?? [])
-        setStatus('ready')
-      })
-
-    return () => {
-      cancelled = true
+  const state = useLoad(async () => {
+    const [industries, businesses] = await Promise.all([
+      fetchIndustries(),
+      fetchBusinesses(),
+    ])
+    const counts = new Map<string, number>()
+    for (const b of businesses) {
+      const slug = b.industries?.slug
+      if (slug) counts.set(slug, (counts.get(slug) ?? 0) + 1)
     }
-  }, [])
+    return { industries, counts }
+  })
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-16">
-      <h1 className="text-3xl font-semibold sm:text-4xl">Industries</h1>
-      <p className="mt-4 max-w-2xl text-lg text-muted">
-        Browse businesses by sector. Industry pages will show businesses and
-        rankings once enough real evidence has been collected.
+      <h1 className="text-3xl font-semibold sm:text-5xl">Industries</h1>
+      <p className="mt-4 max-w-3xl text-lg text-muted">
+        Browse businesses by sector. Industry pages list the businesses in the
+        directory and show rankings once enough real evidence exists.
       </p>
 
-      {status === 'loading' && (
-        <p className="mt-10 text-muted">Loading industries…</p>
-      )}
+      {state.status === 'loading' && <Loading />}
+      {state.status === 'error' && <ErrorBox message={state.message} />}
 
-      {status === 'unconfigured' && (
-        <p className="mt-10 text-muted">
-          The website is not connected to the database yet.
-        </p>
-      )}
-
-      {status === 'error' && (
-        <p className="mt-10 text-muted">
-          Industries could not be loaded right now. Please try again later.
-        </p>
-      )}
-
-      {status === 'ready' && industries.length === 0 && (
-        <p className="mt-10 text-muted">No industries have been added yet.</p>
-      )}
-
-      {status === 'ready' && industries.length > 0 && (
+      {state.status === 'ready' && (
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {industries.map((i) => (
-            <div key={i.id} className="rounded-2xl border border-line p-6">
-              <h2 className="text-lg font-semibold">{i.name}</h2>
-              {i.description && (
-                <p className="mt-2 text-sm text-muted">{i.description}</p>
-              )}
-            </div>
-          ))}
+          {state.data.industries.map((i) => {
+            const n = state.data.counts.get(i.slug) ?? 0
+            return (
+              <Link
+                key={i.id}
+                to={`/industries/${i.slug}`}
+                className="rounded-2xl border border-line p-6 hover:border-ink"
+              >
+                <h2 className="text-lg font-semibold">{i.name}</h2>
+                <p className="mt-2 text-sm text-muted">
+                  {n === 0
+                    ? 'No businesses added yet'
+                    : `${n} ${n === 1 ? 'business' : 'businesses'} in the directory`}
+                </p>
+              </Link>
+            )
+          })}
         </div>
       )}
     </section>
